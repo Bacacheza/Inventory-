@@ -1,0 +1,132 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - displayName: string
+    //   - role: string (required, enum: ['admin', 'sales', 'stock_clerk'])
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: inventory
+    // Fields:
+    //   - brand: string (required)
+    //   - model: string
+    //   - type: string (required, enum: ['blade', 'smart_key', 'remote', 'transponder'])
+    //   - reference: string
+    //   - stock: number (required)
+    //   - price: number (required)
+    //   - imageUrl: string
+    //
+    // Collection: sales
+    // Fields:
+    //   - itemId: string (required)
+    //   - quantity: number (required)
+    //   - totalAmount: number (required)
+    //   - sellerId: string (required)
+    //   - timestamp: timestamp (required)
+    //
+    // Collection: audit_logs
+    // Fields:
+    //   - userId: string (required)
+    //   - action: string (required)
+    //   - details: string
+    //   - timestamp: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         request.auth.token.email == "antonio.bacacheza@gmail.com");
+    }
+
+    function isSales() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'sales';
+    }
+
+    function isStockClerk() {
+      return isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'stock_clerk';
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.uid is string &&
+             data.email is string &&
+             data.role in ['admin', 'sales', 'stock_clerk'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidInventory(data) {
+      return data.brand is string && data.brand.size() < 100 &&
+             data.stock is number && data.stock >= 0 &&
+             data.price is number && data.price >= 0 &&
+             data.type in ['blade', 'smart_key', 'remote', 'transponder'];
+    }
+
+    function isValidSale(data) {
+      return data.itemId is string &&
+             data.quantity is number && data.quantity > 0 &&
+             data.totalAmount is number && data.totalAmount >= 0 &&
+             data.sellerId == request.auth.uid &&
+             data.timestamp is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (isOwner(userId) || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && (isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role));
+    }
+
+    match /inventory/{itemId} {
+      allow read: if isAuthenticated();
+      allow create, update: if (isAdmin() || isStockClerk()) && isValidInventory(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /sales/{saleId} {
+      allow read: if isAdmin() || isSales();
+      allow create: if (isAdmin() || isSales()) && isValidSale(request.resource.data);
+      allow update, delete: if false; // Sales records are immutable
+    }
+
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated(); // Anyone can log their actions
+      allow update, delete: if false;
+    }
+  }
+}

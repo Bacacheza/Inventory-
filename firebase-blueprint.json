@@ -1,0 +1,75 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Application user with role-based access control.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "sales", "stock_clerk"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "KeyItem": {
+      "title": "Key Item",
+      "description": "Inventory item for car keys, remotes, and blades.",
+      "type": "object",
+      "properties": {
+        "brand": { "type": "string", "description": "Car brand (e.g., Toyota, VW)" },
+        "model": { "type": "string", "description": "Car model compatibility" },
+        "type": { "type": "string", "enum": ["blade", "smart_key", "remote", "transponder"] },
+        "reference": { "type": "string", "description": "Blade reference or part number" },
+        "stock": { "type": "number", "description": "Current quantity in warehouse" },
+        "price": { "type": "number", "description": "Unit price in MZN" },
+        "imageUrl": { "type": "string", "format": "uri" }
+      },
+      "required": ["brand", "type", "stock", "price"]
+    },
+    "Sale": {
+      "title": "Sale Record",
+      "description": "Record of a sales transaction.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string" },
+        "quantity": { "type": "number" },
+        "totalAmount": { "type": "number", "description": "Total in MZN" },
+        "sellerId": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "quantity", "totalAmount", "sellerId", "timestamp"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Log of critical actions for auditing.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string" },
+        "details": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "action", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and roles."
+    },
+    "/inventory/{itemId}": {
+      "schema": "KeyItem",
+      "description": "Car key inventory items."
+    },
+    "/sales/{saleId}": {
+      "schema": "Sale",
+      "description": "Sales history."
+    },
+    "/audit_logs/{logId}": {
+      "schema": "AuditLog",
+      "description": "System audit trail."
+    }
+  }
+}
